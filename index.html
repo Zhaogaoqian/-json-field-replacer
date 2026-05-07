@@ -151,6 +151,10 @@
                     <input type="text" id="keyField" placeholder="例如：id、mark、code、taskId">
                 </div>
             </div>
+            <div class="form-group">
+                <label>下载Excel模板：</label>
+                <button type="button" id="downloadTemplate" style="background: #28a745; padding: 8px 16px; font-size: 14px;">下载当前模式模板</button>
+            </div>
         </div>
 
         <!-- 步骤2：上传原始JSON -->
@@ -855,6 +859,52 @@
         // 将日志按钮添加到界面
         const buttonContainer = startReplaceBtn.parentNode;
         buttonContainer.insertBefore(logToggleBtn, previewToggleBtn.nextSibling);
+
+        // 下载Excel模板功能
+        const downloadTemplateBtn = document.getElementById('downloadTemplate');
+        downloadTemplateBtn.addEventListener('click', function() {
+            const mode = replaceModeSelect.value;
+            let data = [];
+            let filename = '';
+            
+            if (mode === 'sequential') {
+                // 顺序替换模式模板
+                data = [
+                    ['序号', '替换内容'],
+                    [1, '替换内容1'],
+                    [2, '替换内容2'],
+                    [3, '替换内容3']
+                ];
+                filename = '顺序替换模板.xlsx';
+            } else {
+                // 键匹配模式模板
+                data = [
+                    ['唯一ID', '替换内容'],
+                    ['id_001', '替换内容1'],
+                    ['id_002', '替换内容2'],
+                    ['id_003', '替换内容3']
+                ];
+                filename = '键匹配替换模板.xlsx';
+            }
+            
+            // 创建工作簿
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '模板');
+            
+            // 下载文件
+            XLSX.writeFile(wb, filename);
+            addLog(`已下载${mode === 'sequential' ? '顺序替换' : '键匹配替换'}模板`);
+        });
+
+        // 监听替换模式变化，更新按钮文字提示
+        replaceModeSelect.addEventListener('change', function() {
+            if (this.value === 'keyMatch') {
+                keyFieldContainer.style.display = 'block';
+            } else {
+                keyFieldContainer.style.display = 'none';
+            }
+        });
     </script>
 </body>
 </html>
