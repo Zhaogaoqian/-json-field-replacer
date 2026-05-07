@@ -153,7 +153,10 @@
             </div>
             <div class="form-group">
                 <label>下载Excel模板：</label>
-                <button type="button" id="downloadTemplate" style="background: #28a745; padding: 8px 16px; font-size: 14px;">下载当前模式模板</button>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" id="downloadSequentialTemplate" style="background: #28a745; padding: 8px 16px; font-size: 14px;">下载顺序替换模板</button>
+                    <button type="button" id="downloadKeyMatchTemplate" style="background: #17a2b8; padding: 8px 16px; font-size: 14px;">下载键匹配替换模板</button>
+                </div>
             </div>
         </div>
 
@@ -860,41 +863,42 @@
         const buttonContainer = startReplaceBtn.parentNode;
         buttonContainer.insertBefore(logToggleBtn, previewToggleBtn.nextSibling);
 
-        // 下载Excel模板功能
-        const downloadTemplateBtn = document.getElementById('downloadTemplate');
-        downloadTemplateBtn.addEventListener('click', function() {
-            const mode = replaceModeSelect.value;
-            let data = [];
-            let filename = '';
+        // 下载顺序替换模板
+        const downloadSequentialTemplateBtn = document.getElementById('downloadSequentialTemplate');
+        downloadSequentialTemplateBtn.addEventListener('click', function() {
+            const data = [
+                ['序号', '替换内容'],
+                [1, '替换内容1'],
+                [2, '替换内容2'],
+                [3, '替换内容3'],
+                [4, '替换内容4'],
+                [5, '替换内容5']
+            ];
             
-            if (mode === 'sequential') {
-                // 顺序替换模式模板
-                data = [
-                    ['序号', '替换内容'],
-                    [1, '替换内容1'],
-                    [2, '替换内容2'],
-                    [3, '替换内容3']
-                ];
-                filename = '顺序替换模板.xlsx';
-            } else {
-                // 键匹配模式模板
-                data = [
-                    ['唯一ID', '替换内容'],
-                    ['id_001', '替换内容1'],
-                    ['id_002', '替换内容2'],
-                    ['id_003', '替换内容3']
-                ];
-                filename = '键匹配替换模板.xlsx';
-            }
-            
-            // 创建工作簿
             const ws = XLSX.utils.aoa_to_sheet(data);
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, '模板');
+            XLSX.utils.book_append_sheet(wb, ws, '顺序替换模板');
+            XLSX.writeFile(wb, '顺序替换模板.xlsx');
+            addLog('已下载顺序替换模板');
+        });
+
+        // 下载键匹配替换模板
+        const downloadKeyMatchTemplateBtn = document.getElementById('downloadKeyMatchTemplate');
+        downloadKeyMatchTemplateBtn.addEventListener('click', function() {
+            const data = [
+                ['唯一ID', '替换内容'],
+                ['id_001', '替换内容1'],
+                ['id_002', '替换内容2'],
+                ['id_003', '替换内容3'],
+                ['id_004', '替换内容4'],
+                ['id_005', '替换内容5']
+            ];
             
-            // 下载文件
-            XLSX.writeFile(wb, filename);
-            addLog(`已下载${mode === 'sequential' ? '顺序替换' : '键匹配替换'}模板`);
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '键匹配替换模板');
+            XLSX.writeFile(wb, '键匹配替换模板.xlsx');
+            addLog('已下载键匹配替换模板');
         });
 
         // 监听替换模式变化，更新按钮文字提示
