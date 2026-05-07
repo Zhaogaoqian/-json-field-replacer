@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON 字段批量替换工具（Excel 匹配版）</title>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .step {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #fafafa;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+        }
+        .step h3 {
+            margin-top: 0;
+            color: #007bff;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="file"],
+        input[type="text"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+            margin-top: 10px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f5e8;
+            border-radius: 4px;
+            border: 1px solid #4caf50;
+        }
+        .error {
+            background: #ffe8e8;
+            border: 1px solid #f44336;
+            color: #d32f2f;
+        }
+        .success {
+            color: #2e7d32;
+        }
+        .preview-container {
+            margin-top: 20px;
+            display: none;
+        }
+        .preview-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #555;
+        }
+        pre {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            border: 1px solid #eee;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .instructions {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            border-left: 4px solid #2196f3;
+        }
+        .field-path-example {
+            background: #fff3cd;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>JSON 字段批量替换工具（Excel 匹配版）</h1>
+        
+        <div class="instructions">
+            <strong>使用说明：</strong>
+            <ul>
+                <li><strong>顺序替换模式：</strong> JSON数组第1条 ↔ Excel第1行，依次对应</li>
+                <li><strong>按ID匹配模式：</strong> 根据唯一键（id/mark/code等）精准匹配替换</li>
+                <li><strong>字段路径示例：</strong> title、ruleTaskList[*].remindDesc、a.b[0].c.desc</li>
+                <li>所有操作在本地浏览器完成，不上传任何数据到服务器</li>
+            </ul>
+        </div>
+
+        <!-- 步骤1：选择替换模式 -->
+        <div class="step">
+            <h3>步骤1：选择替换模式</h3>
+            <div class="form-group">
+                <label for="replaceMode">替换模式：</label>
+                <select id="replaceMode">
+                    <option value="sequential">顺序替换（JSON第N条 ↔ Excel第N行）</option>
+                    <option value="keyMatch">按唯一键匹配替换（需要提供唯一标识字段）</option>
+                </select>
+            </div>
+            <div id="keyFieldContainer" style="display: none;">
+                <div class="form-group">
+                    <label for="keyField">唯一键字段名：</label>
+                    <input type="text" id="keyField" placeholder="例如：id、mark、code、taskId">
+                </div>
+            </div>
+        </div>
+
+        <!-- 步骤2：上传原始JSON -->
+        <div class="step">
+            <h3>步骤2：上传原始JSON文件</h3>
+            <div class="form-group">
+                <label for="jsonFile">选择JSON文件：</label>
+                <input type="file" id="jsonFile" accept=".json">
+            </div>
+            <div class="form-group">
+                <label>或直接粘贴JSON内容：</label>
+                <textarea id="jsonContent" rows="6" placeholder='{"data": [{"id": "1", "title": "原标题"}, {"id": "2", "title": "原标题"}]}'></textarea>
+            </div>
+        </div>
+
+        <!-- 步骤3：上传替换Excel -->
+        <div class="step">
+            <h3>步骤3：上传替换Excel文件</h3>
+            <div class="form-group">
+                <label for="excelFile">选择Excel文件（.xlsx格式）：</label>
+                <input type="file" id="excelFile" accept=".xlsx">
+            </div>
+            <div class="instructions">
+                <strong>Excel格式要求：</strong>
+                <ul>
+                    <li><strong>顺序替换模式：</strong> 第一列为序号，第二列为替换内容</li>
+                    <li><strong>按ID匹配模式：</strong> 第一列为唯一ID，第二列为替换内容</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 步骤4：输入字段路径 -->
+        <div class="step">
+            <h3>步骤4：输入要替换的字段路径</h3>
+            <div class="form-group">
+                <label for="fieldPath">字段路径：</label>
+                <input type="text" id="fieldPath" placeholder="例如：title 或 ruleTaskList[*].remindDesc">
+            </div>
+            <div class="field-path-example">
+                <strong>字段路径示例：</strong><br>
+                • 一级字段：title、content<br>
+                • 二级字段：ruleTaskList.remindDesc<br>
+                • 数组内字段：ruleTaskList[*].remindDesc<br>
+                • 多层嵌套：a.b[0].c.desc
+            </div>
+        </div>
+
+        <!-- 步骤5：开始替换 -->
+        <div class="step">
+            <h3>步骤5：执行替换</h3>
+            <button id="startReplace">开始替换</button>
+            <button id="downloadResult" disabled>下载结果JSON</button>
+            <button id="previewToggle">预览替换结果</button>
+            
+            <div id="resultMessage" class="result" style="display: none;"></div>
+            
+            <div id="previewContainer" class="preview-container">
+                <div class="preview-title">替换前 vs 替换后</div>
+                <div style="display: flex; gap: 20px;">
+                    <div style="flex: 1;">
+                        <div class="preview-title">替换前（原始JSON）</div>
+                        <pre id="originalPreview"></pre>
+                    </div>
+                    <div style="flex: 1;">
+                        <div class="preview-title">替换后（新JSON）</div>
+                        <pre id="newPreview"></pre>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 日志面板 -->
+            <div id="logContainer" class="preview-container" style="display: none;">
+                <div class="preview-title">详细日志信息</div>
+                <pre id="logOutput" style="background: #f8f9fa; padding: 15px; border-radius: 4px; overflow-x: auto; border: 1px solid #eee; max-height: 400px; overflow-y: auto; white-space: pre-wrap;"></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入必要的库 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        // 全局变量
+        let originalJson = null;
+        let replacementData = null;
+        let resultJson = null;
+        let logMessages = []; // 日志消息数组
+
+        // DOM元素
+        const replaceModeSelect = document.getElementById('replaceMode');
+        const keyFieldContainer = document.getElementById('keyFieldContainer');
+        const keyFieldInput = document.getElementById('keyField');
+        const jsonFileInput = document.getElementById('jsonFile');
+        const jsonContentTextarea = document.getElementById('jsonContent');
+        const excelFileInput = document.getElementById('excelFile');
+        const fieldPathInput = document.getElementById('fieldPath');
+        const startReplaceBtn = document.getElementById('startReplace');
+        const downloadResultBtn = document.getElementById('downloadResult');
+        const previewToggleBtn = document.getElementById('previewToggle');
+        const resultMessageDiv = document.getElementById('resultMessage');
+        const previewContainer = document.getElementById('previewContainer');
+        const originalPreview = document.getElementById('originalPreview');
+        const newPreview = document.getElementById('newPreview');
+        const logContainer = document.getElementById('logContainer');
+        const logOutput = document.getElementById('logOutput');
+
+        // 添加日志函数
+        function addLog(message, isError = false) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = `[${timestamp}] ${message}`;
+            logMessages.push(logEntry);
+            console.log(isError ? '❌ ' + logEntry : '✅ ' + logEntry);
+        }
+
+        // 显示日志
+        function showLogs() {
+            logOutput.textContent = logMessages.join('\n');
+            logContainer.style.display = 'block';
+        }
+
+        // 清空日志
+        function clearLogs() {
+            logMessages = [];
+            logOutput.textContent = '';
+        }
+
+        // 监听替换模式变化
+        replaceModeSelect.addEventListener('change', function() {
+            if (this.value === 'keyMatch') {
+                keyFieldContainer.style.display = 'block';
+            } else {
+                keyFieldContainer.style.display = 'none';
+            }
+        });
+
+        // 读取JSON文件
+        jsonFileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        originalJson = JSON.parse(e.target.result);
+                        jsonContentTextarea.value = e.target.result;
+                        addLog(`成功加载JSON文件，数据结构包含 ${countTotalFields(originalJson)} 个字段`);
+                    } catch (error) {
+                        showResult('JSON文件格式错误：' + error.message, false);
+                        originalJson = null;
+                        addLog('JSON文件格式错误：' + error.message, true);
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        // 监听JSON文本框变化
+        jsonContentTextarea.addEventListener('input', function() {
+            try {
+                if (this.value.trim()) {
+                    originalJson = JSON.parse(this.value);
+                    addLog(`成功解析JSON内容，数据结构包含 ${countTotalFields(originalJson)} 个字段`);
+                } else {
+                    originalJson = null;
+                    addLog('JSON内容已清空');
+                }
+            } catch (error) {
+                addLog('JSON格式错误：' + error.message, true);
+                // JSON格式错误时保持原有值
+            }
+        });
+
+        // 计算JSON中总字段数（用于日志）
+        function countTotalFields(obj) {
+            let count = 0;
+            function traverse(item) {
+                if (item === null || item === undefined) return;
+                if (Array.isArray(item)) {
+                    count += item.length;
+                    item.forEach(traverse);
+                } else if (typeof item === 'object') {
+                    const keys = Object.keys(item);
+                    count += keys.length;
+                    keys.forEach(key => traverse(item[key]));
+                }
+            }
+            traverse(obj);
+            return count;
+        }
+
+        // 读取Excel文件
+        excelFileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, {type: 'array'});
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        const jsonData = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                        
+                        // 解析Excel数据
+                        replacementData = parseExcelData(jsonData);
+                        addLog(`成功加载Excel文件，共 ${replacementData.length} 行替换数据`);
+                        if (replacementData.length > 0) {
+                            addLog(`第一行数据示例: ${JSON.stringify(replacementData[0])}`);
+                        }
+                    } catch (error) {
+                        showResult('Excel文件读取错误：' + error.message, false);
+                        replacementData = null;
+                        addLog('Excel文件读取错误：' + error.message, true);
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        });
+
+        // 解析Excel数据
+        function parseExcelData(excelData) {
+            if (!excelData || excelData.length === 0) {
+                addLog('Excel数据为空', true);
+                return [];
+            }
+            
+            const result = [];
+            const mode = replaceModeSelect.value;
+            
+            // 跳过可能的标题行
+            let startIndex = 0;
+            if (excelData.length > 1) {
+                // 检查第一行是否可能是标题（包含非数字内容）
+                const firstRow = excelData[0];
+                if (firstRow.length >= 2 && 
+                    (typeof firstRow[0] === 'string' || typeof firstRow[1] === 'string') &&
+                    !/^\d+$/.test(firstRow[0])) {
+                    startIndex = 1;
+                    addLog('检测到Excel标题行，跳过第1行');
+                }
+            }
+            
+            for (let i = startIndex; i < excelData.length; i++) {
+                const row = excelData[i];
+                if (row.length >= 2) {
+                    if (mode === 'sequential') {
+                        // 顺序模式：使用行号作为索引（从1开始）
+                        result.push({
+                            index: i - startIndex + 1,
+                            value: row[1]
+                        });
+                    } else {
+                        // 键匹配模式：使用第一列作为键
+                        result.push({
+                            key: row[0],
+                            value: row[1]
+                        });
+                    }
+                } else {
+                    addLog(`警告: 第${i+1}行数据不完整，只有${row.length}列`, true);
+                }
+            }
+            
+            return result;
+        }
+
+        // 开始替换
+        startReplaceBtn.addEventListener('click', function() {
+            clearLogs(); // 清空之前的日志
+            addLog('=== 开始执行替换操作 ===');
+            
+            if (!validateInputs()) {
+                addLog('输入验证失败，替换操作已取消', true);
+                return;
+            }
+            
+            try {
+                resultJson = performReplacement();
+                const replacedCount = countActualReplacements();
+                const totalMatches = getLastMatchCount();
+                const totalReplacementData = replacementData ? replacementData.length : 0;
+                
+                let message = `替换成功！找到 ${totalMatches} 个匹配字段，成功替换 ${replacedCount} 个字段`;
+                if (replacedCount < totalMatches) {
+                    message += `（有 ${totalMatches - replacedCount} 个字段未替换，可能是因为Excel数据不足）`;
+                }
+                if (replacedCount < totalReplacementData) {
+                    message += `，Excel中有 ${totalReplacementData - replacedCount} 行数据未使用`;
+                }
+                
+                showResult(message, true);
+                downloadResultBtn.disabled = false;
+                
+                // 更新预览
+                originalPreview.textContent = JSON.stringify(originalJson, null, 2);
+                newPreview.textContent = JSON.stringify(resultJson, null, 2);
+                
+                addLog(`=== 替换完成 ===`);
+                addLog(`总匹配字段数: ${totalMatches}`);
+                addLog(`成功替换数: ${replacedCount}`);
+                addLog(`Excel数据行数: ${totalReplacementData}`);
+                
+            } catch (error) {
+                showResult('替换过程中发生错误：' + error.message, false);
+                addLog('替换过程中发生错误：' + error.message, true);
+                console.error(error);
+            }
+        });
+
+        // 验证输入
+        function validateInputs() {
+            if (!originalJson) {
+                showResult('请提供有效的JSON数据', false);
+                addLog('验证失败：缺少有效的JSON数据', true);
+                return false;
+            }
+            
+            if (!replacementData || replacementData.length === 0) {
+                showResult('请上传有效的Excel文件', false);
+                addLog('验证失败：缺少有效的Excel替换数据', true);
+                return false;
+            }
+            
+            if (!fieldPathInput.value.trim()) {
+                showResult('请输入要替换的字段路径', false);
+                addLog('验证失败：未提供字段路径', true);
+                return false;
+            }
+            
+            if (replaceModeSelect.value === 'keyMatch' && !keyFieldInput.value.trim()) {
+                showResult('请提供唯一键字段名', false);
+                addLog('验证失败：键匹配模式下未提供唯一键字段名', true);
+                return false;
+            }
+            
+            addLog('输入验证通过');
+            return true;
+        }
+
+        // 全局变量用于存储匹配结果
+        let lastMatches = [];
+
+        // 执行替换的核心逻辑
+        function performReplacement() {
+            const fieldPath = fieldPathInput.value.trim();
+            const mode = replaceModeSelect.value;
+            const keyField = keyFieldInput.value.trim();
+            
+            addLog(`字段路径: "${fieldPath}"`);
+            addLog(`替换模式: ${mode === 'sequential' ? '顺序替换' : '键匹配替换'}`);
+            if (mode === 'keyMatch') {
+                addLog(`唯一键字段: "${keyField}"`);
+            }
+            
+            // 深拷贝原始JSON
+            const result = JSON.parse(JSON.stringify(originalJson));
+            
+            // 查找所有匹配的字段路径
+            let matches = [];
+            
+            // 判断是否是简单字段名（不包含点号和方括号）
+            if (!fieldPath.includes('.') && !fieldPath.includes('[') && !fieldPath.includes('*')) {
+                // 简单字段名：在整个JSON中递归查找
+                matches = findFieldGlobally(result, fieldPath);
+                addLog(`使用简单字段名模式查找 "${fieldPath}"，找到 ${matches.length} 个匹配项`);
+            } else {
+                // 复杂路径：使用原有逻辑
+                matches = findFieldPaths(result, fieldPath);
+                addLog(`使用完整路径模式查找 "${fieldPath}"，找到 ${matches.length} 个匹配项`);
+            }
+            
+            lastMatches = matches; // 保存匹配结果用于统计
+            
+            if (matches.length === 0) {
+                addLog(`未找到任何匹配的字段路径：${fieldPath}`, true);
+                throw new Error('未找到匹配的字段路径：' + fieldPath);
+            }
+            
+            // 打印匹配详情
+            matches.forEach((match, index) => {
+                const pathStr = match.path.join('.');
+                const currentValue = getNestedValueByPath(originalJson, match.path);
+                addLog(`匹配 ${index + 1}: 路径=${pathStr}, 当前值="${currentValue}"`);
+            });
+            
+            // 执行替换
+            let replacedCount = 0;
+            window.lastReplacedCount = 0; // 重置计数器
+            
+            if (mode === 'sequential') {
+                // 顺序替换模式
+                addLog(`执行顺序替换模式，Excel数据行数: ${replacementData.length}`);
+                for (let i = 0; i < matches.length && i < replacementData.length; i++) {
+                    const match = matches[i];
+                    const replacement = replacementData[i];
+                    const oldValue = getNestedValueByPath(result, match.path);
+                    
+                    // 设置新值
+                    setNestedValue(result, match.path, replacement.value);
+                    replacedCount++;
+                    
+                    addLog(`替换 ${replacedCount}: 路径=${match.path.join('.')}, 旧值="${oldValue}", 新值="${replacement.value}"`);
+                }
+                
+                if (matches.length > replacementData.length) {
+                    addLog(`警告: 有 ${matches.length - replacementData.length} 个匹配字段没有对应的Excel数据，将保持原值`, true);
+                }
+            } else {
+                // 键匹配模式
+                addLog(`执行键匹配模式，唯一键字段: "${keyField}"`);
+                // 首先为每个匹配项找到对应的键值
+                const keyedMatches = matches.map(match => {
+                    // parentPath 指向包含目标字段的父对象（如 ruleTaskList[n]）
+                    // 需要从这个父对象中获取唯一键字段的值
+                    const parentObj = getNestedValueByPath(result, match.parentPath);
+                    if (parentObj && typeof parentObj === 'object' && parentObj.hasOwnProperty(keyField)) {
+                        return {
+                            ...match,
+                            keyValue: parentObj[keyField]
+                        };
+                    }
+                    return {
+                        ...match,
+                        keyValue: undefined
+                    };
+                });
+                
+                // 创建替换映射
+                const replacementMap = {};
+                replacementData.forEach(item => {
+                    replacementMap[item.key] = item.value;
+                });
+                
+                // 执行替换
+                keyedMatches.forEach(match => {
+                    if (match.keyValue !== undefined && replacementMap.hasOwnProperty(match.keyValue)) {
+                        const oldValue = getNestedValueByPath(result, match.path);
+                        setNestedValue(result, match.path, replacementMap[match.keyValue]);
+                        replacedCount++;
+                        addLog(`替换 ${replacedCount}: 键=${match.keyValue}, 路径=${match.path.join('.')}, 旧值="${oldValue}", 新值="${replacementMap[match.keyValue]}"`);
+                    } else if (match.keyValue !== undefined) {
+                        addLog(`跳过: 键=${match.keyValue} 在Excel中未找到对应数据`, true);
+                    } else {
+                        addLog(`跳过: 无法获取唯一键值，路径=${match.parentPath.join('.')}`, true);
+                    }
+                });
+            }
+            
+            // 设置全局替换计数
+            window.lastReplacedCount = replacedCount;
+            
+            return result;
+        }
+
+        // 获取最后匹配的数量
+        function getLastMatchCount() {
+            return lastMatches.length;
+        }
+
+        // 全局变量存储实际替换数量
+        window.lastReplacedCount = 0;
+
+        // 计算实际替换数量
+        function countActualReplacements() {
+            return window.lastReplacedCount || 0;
+        }
+
+        // 全局查找简单字段名
+        function findFieldGlobally(obj, fieldName) {
+            const matches = [];
+            const visited = new WeakSet(); // 用于跟踪已访问的对象，防止循环引用
+            
+            function traverse(currentObj, currentPath) {
+                if (currentObj === null || currentObj === undefined) return;
+                
+                // 防止循环引用
+                if (typeof currentObj === 'object') {
+                    if (visited.has(currentObj)) return;
+                    visited.add(currentObj);
+                }
+                
+                if (Array.isArray(currentObj)) {
+                    // 处理数组：遍历每个元素并递归
+                    for (let i = 0; i < currentObj.length; i++) {
+                        const element = currentObj[i];
+                        const newPath = currentPath.concat(i);
+                        // 递归遍历数组元素
+                        traverse(element, newPath);
+                    }
+                } else if (typeof currentObj === 'object') {
+                    // 处理对象：检查当前对象是否包含目标字段
+                    if (currentObj.hasOwnProperty(fieldName)) {
+                        matches.push({
+                            path: currentPath.concat(fieldName),
+                            parentPath: currentPath
+                        });
+                    }
+                    
+                    // 递归遍历所有属性
+                    for (const key in currentObj) {
+                        if (currentObj.hasOwnProperty(key)) {
+                            const value = currentObj[key];
+                            const newPath = currentPath.concat(key);
+                            
+                            // 只有当属性值是对象或数组时才递归
+                            if (value !== null && typeof value === 'object') {
+                                traverse(value, newPath);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            traverse(obj, []);
+            return matches;
+        }
+
+        // 查找字段路径的所有匹配项
+        function findFieldPaths(obj, fieldPath) {
+            const matches = [];
+            const pathParts = parseFieldPath(fieldPath);
+            
+            function traverse(currentObj, currentPath, depth = 0) {
+                if (depth >= pathParts.length) return;
+                
+                const currentPart = pathParts[depth];
+                
+                if (currentPart === '*') {
+                    // 处理数组通配符
+                    if (Array.isArray(currentObj)) {
+                        for (let i = 0; i < currentObj.length; i++) {
+                            const newPath = currentPath.concat(i);
+                            if (depth === pathParts.length - 1) {
+                                // 这是目标字段
+                                matches.push({
+                                    path: newPath,
+                                    parentPath: currentPath
+                                });
+                            } else {
+                                // 继续深入
+                                traverse(currentObj[i], newPath, depth + 1);
+                            }
+                        }
+                    }
+                } else if (typeof currentPart === 'number') {
+                    // 处理具体数组索引
+                    if (Array.isArray(currentObj) && currentPart < currentObj.length) {
+                        const newPath = currentPath.concat(currentPart);
+                        if (depth === pathParts.length - 1) {
+                            matches.push({
+                                path: newPath,
+                                parentPath: currentPath
+                            });
+                        } else {
+                            traverse(currentObj[currentPart], newPath, depth + 1);
+                        }
+                    }
+                } else {
+                    // 处理对象属性
+                    if (currentObj && typeof currentObj === 'object' && currentObj.hasOwnProperty(currentPart)) {
+                        const newPath = currentPath.concat(currentPart);
+                        if (depth === pathParts.length - 1) {
+                            matches.push({
+                                path: newPath,
+                                parentPath: currentPath
+                            });
+                        } else {
+                            traverse(currentObj[currentPart], newPath, depth + 1);
+                        }
+                    }
+                }
+            }
+            
+            traverse(obj, []);
+            return matches;
+        }
+
+        // 解析字段路径（修复版）
+        function parseFieldPath(fieldPath) {
+            const parts = [];
+            // 使用正则表达式匹配字段名和数组索引/通配符
+            // 匹配模式: 字段名 或 字段名[*] 或 字段名[n]
+            const regex = /([^\.\[\]]+)(?:\[(\d+|\*)\])?/g;
+            let match;
+            
+            while ((match = regex.exec(fieldPath)) !== null) {
+                // match[1] 是字段名
+                parts.push(match[1]);
+                
+                // match[2] 是数组索引或通配符（如果有的话）
+                if (match[2]) {
+                    if (match[2] === '*') {
+                        parts.push('*');
+                    } else {
+                        parts.push(parseInt(match[2]));
+                    }
+                }
+            }
+            
+            return parts;
+        }
+
+        // 获取嵌套值（通过路径）
+        function getNestedValueByPath(obj, path) {
+            let current = obj;
+            for (const key of path) {
+                if (current == null || typeof current !== 'object') return undefined;
+                current = current[key];
+            }
+            return current;
+        }
+
+        // 获取嵌套值（通过路径和字段）
+        function getNestedValue(obj, path, field) {
+            let current = obj;
+            for (const key of path) {
+                if (current == null || typeof current !== 'object') return undefined;
+                current = current[key];
+            }
+            return current && current[field] !== undefined ? current[field] : undefined;
+        }
+
+        // 设置嵌套值
+        function setNestedValue(obj, path, value) {
+            let current = obj;
+            for (let i = 0; i < path.length - 1; i++) {
+                const key = path[i];
+                if (current[key] == null) {
+                    // 根据下一个键的类型初始化
+                    if (typeof path[i + 1] === 'number') {
+                        current[key] = [];
+                    } else {
+                        current[key] = {};
+                    }
+                }
+                current = current[key];
+            }
+            current[path[path.length - 1]] = value;
+        }
+
+        // 计算替换数量（简单估算）
+        function countReplacements(obj) {
+            // 这里简化处理，实际替换数量已经在performReplacement中计算
+            // 返回一个合理的估计值
+            return replacementData ? replacementData.length : 0;
+        }
+
+        // 显示结果消息
+        function showResult(message, isSuccess) {
+            resultMessageDiv.textContent = message;
+            resultMessageDiv.className = 'result ' + (isSuccess ? 'success' : 'error');
+            resultMessageDiv.style.display = 'block';
+        }
+
+        // 下载结果
+        downloadResultBtn.addEventListener('click', function() {
+            if (!resultJson) return;
+            
+            const blob = new Blob([JSON.stringify(resultJson, null, 2)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'replaced_result.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            addLog('结果JSON已下载');
+        });
+
+        // 切换预览
+        previewToggleBtn.addEventListener('click', function() {
+            if (previewContainer.style.display === 'none' || previewContainer.style.display === '') {
+                if (resultJson) {
+                    previewContainer.style.display = 'block';
+                    this.textContent = '隐藏预览';
+                } else {
+                    showResult('请先执行替换操作', false);
+                }
+            } else {
+                previewContainer.style.display = 'none';
+                this.textContent = '预览替换结果';
+            }
+        });
+
+        // 添加日志切换按钮
+        const logToggleBtn = document.createElement('button');
+        logToggleBtn.textContent = '显示详细日志';
+        logToggleBtn.style.cssText = 'background: #6c757d; color: white; border: none; padding: 12px 24px; border-radius: 4px; cursor: pointer; font-size: 16px; margin-right: 10px; margin-top: 10px;';
+        logToggleBtn.addEventListener('click', function() {
+            if (logContainer.style.display === 'none' || logContainer.style.display === '') {
+                if (logMessages.length > 0) {
+                    showLogs();
+                    this.textContent = '隐藏详细日志';
+                } else {
+                    showResult('暂无日志信息', false);
+                }
+            } else {
+                logContainer.style.display = 'none';
+                this.textContent = '显示详细日志';
+            }
+        });
+        
+        // 将日志按钮添加到界面
+        const buttonContainer = startReplaceBtn.parentNode;
+        buttonContainer.insertBefore(logToggleBtn, previewToggleBtn.nextSibling);
+    </script>
+</body>
+</html>

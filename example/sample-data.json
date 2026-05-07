@@ -1,0 +1,37 @@
+{
+  "data": {
+    "ruleTaskList": [
+      {
+        "id": "806e9eae7f18",
+        "mark": "morning_reminder_1",
+        "remindDesc": "早上好！记得喝水哦~",
+        "contentTitle": "晨间提醒",
+        "sendTime": 7,
+        "afterBeginTime": 30,
+        "enabled": true
+      },
+      {
+        "id": "73f68592e83e",
+        "mark": "morning_reminder_2",
+        "remindDesc": "早餐时间到！营养均衡很重要",
+        "contentTitle": "早餐提醒",
+        "sendTime": 8,
+        "afterBeginTime": 45,
+        "enabled": true
+      },
+      {
+        "id": "c5a9b2d1e8f7",
+        "mark": "morning_reminder_3",
+        "remindDesc": "运动时间！起来活动一下吧",
+        "contentTitle": "运动提醒",
+        "sendTime": 9,
+        "afterBeginTime": 60,
+        "enabled": false
+      }
+    ],
+    "config": {
+      "version": "1.0",
+      "lastUpdated": "2024-01-01"
+    }
+  }
+}
